@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Toy Dog Battery Game</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      background: #eaf6ff;
+      color: #243447;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    main {
+      width: min(760px, 100%);
+      padding: 24px;
+      border-radius: 24px;
+      background: white;
+      box-shadow: 0 12px 35px #18334a22;
+      text-align: center;
+    }
+
+    h1 { margin: 0 0 8px; }
+    p { margin: 8px 0; }
+
+    .scene {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin: 24px 0;
+    }
+
+    .card {
+      min-height: 220px;
+      padding: 18px;
+      border: 2px solid #d7e8f5;
+      border-radius: 18px;
+      background: #f8fcff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .character {
+      font-size: 76px;
+      line-height: 1.1;
+    }
+
+    .dog.running {
+      animation: bounce .4s infinite alternate;
+    }
+
+    @keyframes bounce {
+      to { transform: translateY(-8px) rotate(5deg); }
+    }
+
+    button, .battery {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font: inherit;
+      font-weight: 700;
+    }
+
+    button {
+      cursor: pointer;
+      background: #2676d2;
+      color: white;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .battery {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: #263238;
+      background: #e8edf0;
+      border: 2px solid #9aaab4;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .battery:active { cursor: grabbing; }
+
+    .battery-icon {
+      width: 56px;
+      height: 25px;
+      border: 3px solid #42515a;
+      border-radius: 5px;
+      position: relative;
+      padding: 3px;
+    }
+
+    .battery-icon::after {
+      content: "";
+      position: absolute;
+      right: -7px;
+      top: 6px;
+      width: 4px;
+      height: 8px;
+      background: #42515a;
+      border-radius: 0 2px 2px 0;
+    }
+
+    .fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 2px;
+      background: #54c76b;
+      transition: width .15s;
+    }
+
+    .dropzone {
+      min-width: 150px;
+      min-height: 64px;
+      padding: 14px;
+      border: 3px dashed #88a8bd;
+      border-radius: 14px;
+      background: #eef8ff;
+      display: grid;
+      place-items: center;
+    }
+
+    .dropzone.highlight {
+      background: #dff4df;
+      border-color: #43a85a;
+    }
+
+    .compartment {
+      width: 150px;
+      min-height: 54px;
+      border: 2px solid #607d8b;
+      border-radius: 10px;
+      padding: 8px;
+      background: #dce8ed;
+      display: grid;
+      place-items: center;
+    }
+
+    .door {
+      padding: 5px 12px;
+      border-radius: 6px;
+      background: #7d9eac;
+      color: white;
+      font-size: 14px;
+    }
+
+    .status {
+      min-height: 28px;
+      font-weight: 700;
+      color: #315a76;
+    }
+
+    .hint {
+      color: #647987;
+      font-size: 14px;
+    }
+
+    @media (max-width: 560px) {
+      .scene { grid-template-columns: 1fr; }
+      .card { min-height: 190px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🐶 Toy Dog Battery Game</h1>
+    <p>Help the toy dog recharge so it can play with the baby!</p>
+
+    <div class="scene">
+      <section class="card">
+        <div id="baby" class="character" aria-label="Baby">😊</div>
+        <strong id="babyMood">The baby is happy!</strong>
+      </section>
+
+      <section class="card">
+        <div id="dog" class="character dog" aria-label="Toy dog">🐕</div>
+        <strong id="dogState">The dog is playing!</strong>
+        <div>
+          Battery:
+          <strong><span id="dogPercent">100</span>%</strong>
+        </div>
+        <div class="compartment" id="compartment">
+          <span class="door" id="doorLabel">Compartment closed</span>
+          <div id="batterySlot"></div>
+        </div>
+        <button id="doorButton">Open compartment</button>
+        <button id="startButton" disabled>Start the dog</button>
+      </section>
+    </div>
+
+    <p id="status" class="status" aria-live="polite">The dog is running on a full battery.</p>
+
+    <section class="card">
+      <strong>Charging station</strong>
+      <p class="hint">Drag the battery here, then tap it repeatedly to recharge.</p>
+      <div class="dropzone" id="charger">Drop battery here</div>
+      <div id="chargerBattery"></div>
+      <p id="chargeText">Battery charge: 100%</p>
+    </section>
+  </main>
+
+  <script>
+    const dog = document.querySelector("#dog");
+    const baby = document.querySelector("#baby");
+    const dogState = document.querySelector("#dogState");
+    const babyMood = document.querySelector("#babyMood");
+    const dogPercent = document.querySelector("#dogPercent");
+    const statusText = document.querySelector("#status");
+    const doorButton = document.querySelector("#doorButton");
+    const startButton = document.querySelector("#startButton");
+    const doorLabel = document.querySelector("#doorLabel");
+    const batterySlot = document.querySelector("#batterySlot");
+    const charger = document.querySelector("#charger");
+    const chargerBattery = document.querySelector("#chargerBattery");
+    const chargeText = document.querySelector("#chargeText");
+
+    let charge = 100;
+    let dogRunning = true;
+    let doorOpen = false;
+    let batteryInDog = true;
+    let batteryAtCharger = false;
+    let dragOffset = null;
+
+    function makeBattery() {
+      const battery = document.createElement("div");
+      battery.className = "battery";
+      battery.setAttribute("role", "button");
+      battery.setAttribute("aria-label", "Battery. Tap to recharge when at the charger.");
+      battery.innerHTML = `
+        <span class="battery-icon"><span class="fill"></span></span>
+        <span class="batteryLabel">${charge}%</span>
+      `;
+
+      battery.addEventListener("pointerdown", (event) => {
+        if (!batteryAtCharger || !batteryInDog === false) return;
+        dragOffset = {
+          x: event.clientX - battery.getBoundingClientRect().left,
+          y: event.clientY - battery.getBoundingClientRect().top
+        };
+        battery.setPointerCapture(event.pointerId);
+      });
+
+      battery.addEventListener("pointermove", (event) => {
+        if (!dragOffset) return;
+        battery.style.position = "fixed";
+        battery.style.left = `${event.clientX - dragOffset.x}px`;
+        battery.style.top = `${event.clientY - dragOffset.y}px`;
+        battery.style.zIndex = "10";
+      });
+
+      battery.addEventListener("pointerup", (event) => {
+        if (!dragOffset) return;
+        dragOffset = null;
+
+        const rect = charger.getBoundingClientRect();
+        const insideCharger =
+          event.clientX >= rect.left && event.clientX <= rect.right &&
+          event.clientY >= rect.top && event.clientY <= rect.bottom;
+
+        if (insideCharger) {
+          battery.style.position = "";
+          battery.style.left = "";
+          battery.style.top = "";
+          battery.style.zIndex = "";
+          chargerBattery.appendChild(battery);
+          batteryAtCharger = true;
+          charger.classList.add("highlight");
+          statusText.textContent = "Tap the battery to recharge it!";
+        } else {
+          battery.style.position = "";
+          battery.style.left = "";
+          battery.style.top = "";
+          battery.style.zIndex = "";
+        }
+      });
+
+      battery.addEventListener("click", () => {
+        if (batteryAtCharger && charge < 100) {
+          charge = Math.min(100, charge + 5);
+          updateBattery();
+          statusText.textContent = charge === 100
+            ? "Battery fully charged! Drag it back into the dog."
+            : "Nice! Keep tapping to charge the battery.";
+        }
+      });
+
+      return battery;
+    }
+
+    let batteryElement = makeBattery();
+
+    function updateBattery() {
+      dogPercent.textContent = charge;
+      chargeText.textContent = `Battery charge: ${charge}%`;
+      batteryElement.querySelector(".fill").style.width = `${charge}%`;
+      batteryElement.querySelector(".batteryLabel").textContent = `${charge}%`;
+    }
+
+    function updateScene() {
+      if (dogRunning) {
+        dog.classList.add("running");
+        dogState.textContent = "The dog is playing!";
+        baby.textContent = "😊";
+        babyMood.textContent = "The baby is happy!";
+      } else {
+        dog.classList.remove("running");
+        dogState.textContent = "The dog has stopped.";
+        baby.textContent = "😢";
+        babyMood.textContent = "The baby is crying.";
+      }
+
+      doorLabel.textContent = doorOpen ? "Compartment open" : "Compartment closed";
+      startButton.disabled = !(
+        !dogRunning && batteryInDog && !doorOpen && charge > 0
+      );
+      doorButton.textContent = doorOpen ? "Close compartment" : "Open compartment";
+    }
+
+    doorButton.addEventListener("click", () => {
+      if (dogRunning) {
+        statusText.textContent = "Stop the dog before opening its compartment.";
+        return;
+      }
+
+      if (!doorOpen && batteryInDog) {
+        doorOpen = true;
+        batteryInDog = false;
+        batteryAtCharger = false;
+        batterySlot.appendChild(batteryElement);
+        statusText.textContent = "Drag the battery to the charging station.";
+      } else if (doorOpen && batteryInDog) {
+        doorOpen = false;
+      } else if (doorOpen && !batteryInDog) {
+        statusText.textContent = "Put the battery back before closing the compartment.";
+      }
+
+      updateScene();
+    });
+
+    startButton.addEventListener("click", () => {
+      if (!batteryInDog || doorOpen || charge <= 0) return;
+      dogRunning = true;
+      statusText.textContent = "The toy dog is playing! Its battery will slowly drain.";
+      updateScene();
+
+      const drainTimer = setInterval(() => {
+        if (!dogRunning) {
+          clearInterval(drainTimer);
+          return;
+        }
+
+        charge = Math.max(0, charge - 1);
+        updateBattery();
+
+        if (charge === 0) {
+          dogRunning = false;
+          clearInterval(drainTimer);
+          statusText.textContent = "The battery ran out. The baby is crying!";
+          updateScene();
+        }
+      }, 700);
+    });
+
+    charger.addEventListener("dragover", (event) => event.preventDefault());
+
+    updateBattery();
+    updateScene();
+  </script>
+</body>
+</html>
